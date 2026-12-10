@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Tuition Tracker</title>
 <meta name="claude:search" content="A tuition day counter for private tutors with student cards, a class list per student, monthly targets, fees, paid history, income by month with bars, home and online filters, call and WhatsApp buttons, backup and restore, and sync when signed in.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Fraunces:wght@600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -120,6 +120,14 @@ html[data-font="friendly"] body{font-family:"Nunito",system-ui,sans-serif}
 .inbar{height:6px;border-radius:3px;background:var(--surf2);overflow:hidden;margin-top:4px}
 .inbar i{display:block;height:100%;background:var(--ok)}
 .addrow input{flex:none;width:auto;background:var(--surf);border:1px dashed var(--accent);border-radius:14px;color:var(--ink);padding:0 10px}
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button,.act,.card,.chip,.cls{-webkit-user-select:none;user-select:none}
+input,select,textarea{font-size:16px}
+.card:active,.act:active,.chip:active,.go:active,.ghost:active,.tk:active,.fab:active,.mrow:active{transform:scale(.97)}
+.screen{padding:12px 14px 110px}
+#listS .hdr{position:sticky;top:0;z-index:3;background:var(--bg);margin:-12px -14px 8px;padding:12px 14px}
+.fab{z-index:6;width:64px;height:64px;border-radius:20px;background:var(--accent);color:#1a1204}
+.toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 </style>
 </head>
 <body>
@@ -161,7 +169,7 @@ html[data-font="friendly"] body{font-family:"Nunito",system-ui,sans-serif}
   </div>
 </div>
 <div id="lock" class="lock hide"><div class="lockbox"><h1 style="font-size:1.4rem">Enter PIN</h1><div class="dots" id="dots"></div><div class="keys" id="keys"></div><div class="msg" id="lmsg" role="status"></div></div></div>
-<button class="fab hide" id="fab" aria-label="Add student"></button>
+<button class="fab" id="fab" aria-label="Add student"></button>
 <div class="toast hide" id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button id="tact" class="hide"></button><button id="undo">Undo</button></div>
 <script>
 (function(){
@@ -174,8 +182,8 @@ var I={back:svg('<path d="M15 18l-6-6 6-6"/>'),edit:svg('<path d="M4 20h4L19 9l-
 
 var PREF_KEY='tt:prefs',prefs={theme:'dark',font:'modern',hideMoney:false,pin:'',remind:false,remindTime:'17:00',sent:{}};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(PREF_KEY)||'{}'))}catch(e){}
-function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify(prefs))}catch(e){}applyPrefs()}
-function applyPrefs(){var h=document.documentElement;h.dataset.theme=prefs.theme;h.dataset.font=prefs.font;h.style.colorScheme=prefs.theme}
+function savePrefs(){try{localStorage.setItem(PREF_KEY,JSON.stringify(prefs))}catch(e){}applyPrefs();if(typeof syncNative==='function')syncNative()}
+function applyPrefs(){var h=document.documentElement;h.dataset.theme=prefs.theme;h.dataset.font=prefs.font;h.style.colorScheme=prefs.theme;try{if(window.Android)Android.setTheme(prefs.theme==='light')}catch(e){}}
 function norm(s,i){s.schedule=s.schedule||[];s.days=s.days||[];s.history=(s.history||[]).map(function(o){o.days=o.days||[];return o});s.type=s.type||'home';s.archived=!!s.archived;s.minutes=+s.minutes||60;s.place=s.place||'';s.phone=s.phone||'';s.color=s.color||PAL[(i||0)%PAL.length];return s}
 function clone(o){return JSON.parse(JSON.stringify(o))}
 function ds(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -225,7 +233,7 @@ function mark(s,date,w){
   render();
 }
 var SCR=['listS','detS','formS','setS'];
-function show(x){SCR.forEach(function(i){$(i).classList.toggle('hide',i!==x)});$('fab').classList.toggle('hide',x!=='listS');window.scrollTo(0,0)}
+function show(x){SCR.forEach(function(i){$(i).classList.toggle('hide',i!==x)});$('fab').classList.toggle('hide',x==='formS');window.scrollTo(0,0)}
 
 function renderList(){
   var ch=$('chips');ch.innerHTML='';
@@ -417,13 +425,14 @@ function checkReminders(){
 }
 function renderRem(){
   var r=$('rem');r.innerHTML='';r.append(el('h2','','Reminders'));
-  r.append(el('p','meta','A notification shows when a class is due and not yet marked, at the time you pick. It works while the app is open in your browser or phone. A reminder that arrives with the app fully closed needs a server, which this app does not have.'));
+  r.append(el('p','meta',window.Android?'On days a class is due and not yet marked, your phone shows one notification at the time you pick, even when the app is closed. It may arrive a few minutes late.':'A notification shows when a class is due and not yet marked, at the time you pick. It works while the app is open in your browser or phone. A reminder that arrives with the app fully closed needs a server, which this app does not have.'));
   var tf=el('div','fld');var t=el('input');t.type='time';t.value=prefs.remindTime;t.onchange=function(){prefs.remindTime=t.value||'17:00';savePrefs()};
   tf.append(el('span','','Remind me at'),t);
   var m=el('div','msg');
   var tg=el('button','ghost',prefs.remind?'Turn off reminders':'Turn on reminders');tg.type='button';
   tg.onclick=function(){
     if(prefs.remind){prefs.remind=false;savePrefs();render();return}
+    if(window.Android){Android.askNotify();prefs.remind=true;savePrefs();render();toast('Reminders on. If your phone asks, tap Allow.',false);return}
     if(!('Notification' in window)){m.textContent='This browser cannot show notifications.';return}
     Notification.requestPermission().then(function(p){
       if(p==='granted'){prefs.remind=true;savePrefs();render();checkReminders()}
@@ -473,7 +482,21 @@ function renderDetails(){
     box.append(r);
   });
 }
-function render(){renderList();if(!$('detS').classList.contains('hide'))renderDetail();renderSettings()}
+function render(){renderList();if(!$('detS').classList.contains('hide'))renderDetail();renderSettings();syncNative()}
+function vis(i){return !$(i).classList.contains('hide')}
+window.appBack=function(){
+  if(vis('lock'))return false;
+  if(vis('detS')){if(openMonth!==null){openMonth=null;renderDetail();return true}if(showHist){showHist=false;renderDetail();return true}cur=null;show('listS');renderList();return true}
+  if(vis('formS')){$('fBack').onclick();return true}
+  if(vis('setS')){show('listS');render();return true}
+  if(filter!=='all'){filter='all';renderList();return true}
+  return false;
+};
+function syncNative(){
+  if(!window.Android||!Android.setReminders)return;
+  try{Android.setReminders(JSON.stringify({on:!!prefs.remind,time:prefs.remindTime,list:S.filter(function(s){return !s.archived&&s.schedule.length}).map(function(s){
+    var l=s.days.length?s.days[s.days.length-1].date:((s.history[0]&&s.history[0].end)||'');return{n:s.name,d:s.schedule,l:l}})}))}catch(e){}
+}
 
 var fWd=null,fColor=PAL[0];
 function renderSwatches(){var w=$('fColor');w.innerHTML='';PAL.forEach(function(c){var b=el('button','swc'+(c===fColor?' on':''));b.type='button';b.style.background=c;b.setAttribute('aria-label','Color '+c);b.onclick=function(){fColor=c;renderSwatches()};w.append(b)})}
